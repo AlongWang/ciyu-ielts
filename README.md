@@ -131,3 +131,14 @@ The portable build runs Vinext directly without a host `timeout` command. The ma
 
 - [vinext Documentation](https://github.com/cloudflare/vinext)
 - [Drizzle D1 Guide](https://orm.drizzle.team/docs/get-started/d1-new)
+
+## 发布词屿到 GitHub Pages
+
+1. 在 [Supabase](https://supabase.com/dashboard) 创建 Free 项目。在 SQL Editor 执行 [学习进度迁移](supabase/migrations/20260701000000_learning_progress.sql)。数据库按账号限制进度的读取和写入。
+2. 在 Supabase 的 **Authentication → URL Configuration**，把 **Site URL** 和 **Redirect URLs** 都设为实际的 Pages 地址，例如 `https://alongwang.github.io/ciyu-ielts/`。启用 Email 登录并保留邮箱验证。Supabase 内置邮件服务仅可向项目组织成员地址发邮件，供个人验证。开放注册或为其他用户提供密码重置时，需要先配置自定义 SMTP。
+3. 词屿的公开项目配置保存在 `static-pages/site-config.json`。如果要改用另一个项目，可在 GitHub 的 **Settings → Secrets and variables → Actions → Variables** 同时添加 `SUPABASE_URL` 和 `SUPABASE_PUBLISHABLE_KEY`。在 Supabase 的 **Connect** 面板可以找到项目 URL 和以 `sb_publishable_` 开头的公开密钥。此密钥会随静态网页发布。
+4. 在 GitHub 的 **Settings → Pages → Source** 选择 **GitHub Actions**。仓库的 `main` 分支更新后会自动构建并发布。也可以在 **Actions → Deploy GitHub Pages → Run workflow** 手动运行。
+
+本地可运行 `npm ci --ignore-scripts` 和 `npm run build:pages`，静态产物在 `out/`，用 HTTP 静态服务器打开。本地构建默认使用词屿的 Supabase 项目。要测试邮件验证或密码重置，把本地地址也加入 Supabase Redirect URLs。测试其他项目时，在构建时同时传入两个环境变量。
+
+旧站的游客或 ChatGPT 登录用户可在正在使用的浏览器打开“学习同步”，选择“导出学习进度”。在新站登录邮箱账号后，再选择“导入进度文件”将记录保存到该账号。
