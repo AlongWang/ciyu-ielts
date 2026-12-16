@@ -29,4 +29,7 @@ await Promise.all([
 const html = await readFile(new URL('app/home.html', source), 'utf8');
 await writeFile(new URL('index.html', output), html
   .replace(' data-login="SIGN_IN_URL" data-logout="SIGN_OUT_URL"', '')
-  .replace('<script src="sync.js?v=3">', '<script src="pages-config.js"></script><script src="supabase.js"></script><script src="account.js"></script><script src="sync.js?v=3">'));
+  .replace('<script src="words.js"></script>', `<script src="words.js"></script>
+<script src="pages-config.js"></script>
+<script src="supabase.js"></script>
+<script src="account.js?v=2"></script>`));

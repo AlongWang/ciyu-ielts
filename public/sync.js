@@ -1,18 +1,28 @@
 const cloud=(()=>{
  const pages=window.pagesAccount
  const guest=pages?'island90.v1:'+new URL(pages.home).pathname:'island90.v1',api='/api/progress',panel=document.querySelector('#account'),badge=document.querySelector('#sync')
+ const accountContent=panel.querySelector('#account-content'),accountClose=panel.querySelector('#account-close')
+ const settings=document.querySelector('#progress-settings'),settingsButton=document.querySelector('#progress-toggle')
+ const importButton=document.querySelector('#progress-import'),exportButton=document.querySelector('#progress-export')
+ accountClose.onclick=()=>panel.close()
+ settingsButton.onclick=()=>{
+   exportButton.disabled=!json
+   settings.showModal()
+ }
+ importButton.onclick=importProgress
+ exportButton.onclick=exportProgress
  function read(k){
    try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}
  }
  let user=null,name='',rev=0,json='',dirty=false,busy=false,pending=null,offline=false,timer,key=guest,launch=false
  const status=s=>badge.textContent=s
  function show(title,desc,actions=[],link){
-   panel.replaceChildren()
-   function el(tag,text){let n=document.createElement(tag);n.textContent=text;panel.append(n);return n}
-   el('h2',title);el('p',desc)
+   accountContent.replaceChildren()
+   function el(tag,text){let n=document.createElement(tag);n.textContent=text;accountContent.append(n);return n}
+   el('h2',title).id='account-title';el('p',desc)
    for(const [label,fn] of actions){const b=el('button',label);b.className='soft action';b.onclick=fn}
    if(link){let a=el('a',link[0]);a.href=link[1];a.target='_top'}
-   if(launch)el('button','关闭').onclick=()=>panel.close()
+   settings.close()
    if(!panel.open)panel.showModal()
  }
  panel.oncancel=e=>{if(!launch)e.preventDefault()}
@@ -123,20 +133,13 @@ const cloud=(()=>{
  function account(){
    if(pending)return conflict()
    if(!user&&pages){
-     pages.form(panel,'login','',[
-       ['导入进度文件',importProgress],
-       ...(json?[['导出学习进度',exportProgress]]:[]),
-     ])
+     pages.form(accountContent)
      if(!panel.open)panel.showModal()
      return
    }
-   if(!user)return show(offline?'暂时无法连接':'跨设备同步','游客进度仅保存在当前浏览器。登录同一 ChatGPT 账号，即可同步学习计划、单词进度、打卡、收藏和错题。',[...(offline?[['重新连接',()=>location.reload()]]:[]),...(json?[['导出学习进度',exportProgress]]:[])],['使用 ChatGPT 登录',panel.dataset.login])
+   if(!user)return show(offline?'暂时无法连接':'跨设备同步','游客进度仅保存在当前浏览器。登录同一 ChatGPT 账号，即可同步学习计划、单词进度、打卡、收藏和错题。',offline?[['重新连接',()=>location.reload()]]:[],['使用 ChatGPT 登录',panel.dataset.login])
    let actions=[['立即同步',()=>{panel.close();refresh(true)}]]
-   if(json)actions.push(['导出学习进度',exportProgress])
-   if(pages){
-     actions.push(['导入进度文件',importProgress])
-     if(!dirty)actions.push(['退出登录',exit])
-   }
+   if(pages&&!dirty)actions.push(['退出登录',exit])
    if(has(read(guest)))actions.push(['导入游客记录',()=>restore(read(guest))])
    if(read(key+'.backup'))actions.push(['恢复本机备份',()=>restore(read(key+'.backup'))])
    show('学习同步',name+' · '+badge.textContent+'。'+(dirty?'请同步完成后再切换设备。':'在另一台设备登录同一账号即可继续学习。'),actions,dirty||pages?null:['退出登录',panel.dataset.logout])
@@ -156,9 +159,10 @@ const cloud=(()=>{
  function start(data){
    launch=true;panel.close();cloud.initial=data;cloud.user=user
    badge.disabled=false;badge.onclick=account
+   settingsButton.disabled=false;accountClose.hidden=false
    status(user?(dirty?'待同步':offline?'连接中断':'已同步'):(offline?'重新连接':'登录同步'))
    if(data){json=JSON.stringify(data);cache()}
-   let script=document.createElement('script');script.src='app.js?v=sync3';document.body.append(script)
+   let script=document.createElement('script');script.src='app.js?v=sync4';document.body.append(script)
    if(dirty)push()
  }
  async function boot(){
@@ -167,7 +171,7 @@ const cloud=(()=>{
      if(pages){
        current=await pages.session()
        if(current&&await pages.recovery()){
-         pages.form(panel,'recovery')
+         pages.form(accountContent,'recovery')
          panel.showModal()
          return
        }

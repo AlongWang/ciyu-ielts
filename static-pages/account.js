@@ -64,7 +64,7 @@ window.pagesAccount = (() => {
     return messages[error.code] || '操作未完成，请稍后重试。';
   }
 
-  function form(panel, mode = 'login', email = '', transfers = []) {
+  function form(panel, mode = 'login', email = '') {
     panel.replaceChildren();
     const titles = { login: '登录同步', signup: '注册账号', reset: '找回密码', recovery: '设置新密码' };
     function add(parent, tag, content) {
@@ -73,11 +73,9 @@ window.pagesAccount = (() => {
       parent.append(element);
       return element;
     }
-    add(panel, 'h2', titles[mode]);
+    add(panel, 'h2', titles[mode]).id = 'account-title';
     if (!client) {
       add(panel, 'p', '邮箱登录尚未配置。学习进度保存在此浏览器。');
-      addTransfers();
-      action('关闭', () => panel.close());
       return;
     }
     if (mode === 'login') add(panel, 'p', '用同一账号登录，即可在其他设备继续学习。');
@@ -106,15 +104,9 @@ window.pagesAccount = (() => {
       button.onclick = onClick;
     }
     if (mode === 'login') {
-      action('注册账号', () => form(panel, 'signup', address.value, transfers));
-      action('忘记密码', () => form(panel, 'reset', address.value, transfers));
-      addTransfers();
-    } else if (mode !== 'recovery') action('返回登录', () => form(panel, 'login', address.value, transfers));
-    if (mode !== 'recovery') action('关闭', () => panel.close());
-
-    function addTransfers() {
-      for (const [label, handler] of transfers) action(label, handler);
-    }
+      action('注册账号', () => form(panel, 'signup', address.value));
+      action('忘记密码', () => form(panel, 'reset', address.value));
+    } else if (mode !== 'recovery') action('返回登录', () => form(panel, 'login', address.value));
 
     fields.onsubmit = async event => {
       event.preventDefault();

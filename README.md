@@ -141,4 +141,4 @@ The portable build runs Vinext directly without a host `timeout` command. The ma
 
 本地可运行 `npm ci --ignore-scripts` 和 `npm run build:pages`，静态产物在 `out/`，用 HTTP 静态服务器打开。本地构建默认使用词屿的 Supabase 项目。要测试邮件验证或密码重置，把本地地址也加入 Supabase Redirect URLs。测试其他项目时，在构建时同时传入两个环境变量。
 
-旧站的游客或 ChatGPT 登录用户可在正在使用的浏览器打开“学习同步”，选择“导出学习进度”。在新站登录邮箱账号后，再选择“导入进度文件”将记录保存到该账号。
+从旧站迁移时，在原来使用的浏览器打开旧站的“学习同步”，选择“导出学习进度”。在 GitHub Pages 版登录邮箱账号后，打开右上角“设置”，可导入或导出学习进度。

@@ -1,4 +1,4 @@
-const $=s=>document.querySelector(s),main=$('main'),box=$('dialog:not(#account)'),paths={
+const $=s=>document.querySelector(s),main=$('main'),box=$('#study'),paths={
 home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',book:'M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20',quiz:'M8 5H5V22H19V5H16M8 3H16V7H8ZM8 14L11 17L16 11',cal:'M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 15L11 18L16 13',fire:'M10 2Q17 6 15 11L19 8C26 22 9 26 5 18Q2 14 7 8L8 12Q12 9 10 2Z',info:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M12 11V17M12 7V7.5',rev:'M3 4V10H9M3 10A9 9 0 1 1 4 17M12 7V13L16 15',sound:'M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19',left:'M15 6L9 12L15 18',right:'M9 6L15 12L9 18',close:'M6 6L18 18M18 6L6 18',star:'M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z'}
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[k]}"/></svg>`
 const button=(t,f,c='',label='')=>`<button class="${c}" onclick="${f}" ${label?'aria-label="'+label+'"':''}>${t}</button>`
