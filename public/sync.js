@@ -142,7 +142,7 @@ const cloud=(()=>{
       ||!Array.isArray(data.schedule)||data.schedule.length!==length+1
       ||data.schedule.some(day=>!Array.isArray(day))||data.schedule[0].length)return false
    const words=data.schedule.flat()
-   if(words.length!==3000||!words.every((w,i)=>w===i))return false
+   if(words.length!==3000||new Set(words).size!==3000||!words.every(word))return false
    return record(data.tasks,taskKey,flag)&&record(data.stars,wordKey,flag)
      &&record(data.errors,wordKey,flag)&&record(data.pos,taskKey,v=>integer(v,0,3000))
      &&(data.sessions===undefined||record(data.sessions,taskKey,s=>s&&Array.isArray(s.queue)
@@ -185,7 +185,7 @@ const cloud=(()=>{
    settingsButton.disabled=false;accountClose.hidden=false
    status(user?(dirty?'待同步':offline?'连接中断':'已同步'):(offline?'重新连接':'登录同步'))
    if(data){json=JSON.stringify(data);cache()}
-   let script=document.createElement('script');script.src='app.js?v=sync7';document.body.append(script)
+   let script=document.createElement('script');script.src='app.js?v=sync8';document.body.append(script)
    if(dirty)push()
  }
  async function boot(){

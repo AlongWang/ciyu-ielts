@@ -6,24 +6,49 @@ const key='island90.v1',stamp=()=>{let n=new Date;return Date.UTC(n.getFullYear(
 let st=cloud.initial||{start:stamp(),tasks:{},stars:{},errors:{},pos:{}}
 function save(){cloud.write(st)}
 let N=st.length||90,steps=n=>[1,2,4,7,15].filter(k=>k<=Math.floor(n/2)),offsets=steps(N);const range=n=>Array.from({length:n},(_,i)=>i),batch=d=>st.schedule[d]||[],review=d=>offsets.flatMap(k=>batch(d-k)),date=d=>new Date((st.start+d-1)*86400000),today=()=>Math.min(N,Math.max(1,stamp()-st.start+1)),fmt=d=>date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',timeZone:'UTC'}),types=d=>[...(batch(d).length?[0]:[]),...(review(d).length?[1]:[]),2],id=(d,t)=>d+'-'+t,done=d=>types(d).every(t=>st.tasks[id(d,t)]),count=d=>types(d).filter(t=>st.tasks[id(d,t)]).length,all=range(N).map(i=>i+1),titles=['新词学习','间隔复习','单词自测']
-function layout(n,keep=0,minFirst=0){
+function layout(n,keep=0,minFirst=0,firstBatch=[]){
   const schedule=[[],...(st.schedule||[]).slice(1,keep+1)]
-  let used=schedule.flat().length
+  const assigned=new Set([...schedule.flat(),...firstBatch])
+  const remaining=[...firstBatch,...wordOrder.filter(word=>!assigned.has(word))]
+  let used=0
   const free=n-keep
   let days=free-(steps(free).at(-1)||0)
-  if(days>1&&minFirst>Math.floor((3000-used)/days)){
-    schedule.push(range(minFirst).map(i=>used+i))
+  if(days>1&&minFirst>Math.floor((remaining.length-used)/days)){
+    schedule.push(remaining.slice(0,minFirst))
     used+=minFirst
     days--
   }
   for(let i=0;i<days;i++){
-    const lo=used+Math.floor(i*(3000-used)/days),hi=used+Math.floor((i+1)*(3000-used)/days)
-    schedule.push(range(hi-lo).map(j=>lo+j))
+    const lo=used+Math.floor(i*(remaining.length-used)/days),hi=used+Math.floor((i+1)*(remaining.length-used)/days)
+    schedule.push(remaining.slice(lo,hi))
   }
   while(schedule.length<=n)schedule.push([])
   return schedule
 }
-st.schedule ||= layout(N);save()
+function dayHasProgress(d){
+  return types(d).some(t=>st.tasks[id(d,t)]||st.pos[id(d,t)]||st.sessions?.[id(d,t)])
+}
+const keepDays=()=>Math.max(
+  0,
+  Math.min(N,stamp()-st.start),
+  ...all.filter(d=>d>today()&&dayHasProgress(d))
+)
+if(!st.schedule){
+  st.schedule=layout(N)
+}else{
+  // Keep days with recorded progress and the daily workload of the remaining plan.
+  const keep=Math.max(keepDays(),dayHasProgress(today())?today():0)
+  const remainingIds=new Set(st.schedule.slice(keep+1).flat())
+  const ordered=wordOrder.filter(word=>remainingIds.has(word))
+  let offset=0
+  st.schedule=st.schedule.map((words,d)=>{
+    if(d<=keep)return words
+    const start=offset
+    offset+=words.length
+    return ordered.slice(start,offset)
+  })
+}
+save()
 const resetButton=$('#progress-reset')
 resetButton.onclick=()=>cloud.reset({
   start:stamp(),
@@ -36,11 +61,6 @@ resetButton.onclick=()=>cloud.reset({
 })
 resetButton.disabled=false
 function pace(){let sizes=st.schedule.slice(today()).map(a=>a.length).filter(Boolean);if(!sizes.length)return '集中巩固';let lo=Math.min(...sizes),hi=Math.max(...sizes);return '每天 '+lo+(lo===hi?'':'–'+hi)+' 个新词'}
-const keepDays=()=>Math.max(
-  0,
-  Math.min(N,stamp()-st.start),
-  ...all.filter(d=>d>today()&&types(d).some(t=>st.tasks[id(d,t)]||st.pos[id(d,t)]||st.sessions?.[id(d,t)]))
-)
 function minimumToday(){
   const d=today(),k=id(d,0),old=batch(d),session=st.sessions?.[k]
   if(st.tasks[k])return old.length
@@ -57,7 +77,7 @@ function resizeToday(next){
     return
   }
   let updated=session
-    ? {queue:[...session.queue.filter(word=>word<=next.at(-1)),...next.slice(old.length)],idx:session.idx,again:session.again}
+    ? {queue:[...session.queue.filter(word=>next.includes(word)),...next.slice(old.length)],idx:session.idx,again:session.again}
     : {queue:next,idx:learned,again:[]}
   if(updated.idx===updated.queue.length&&updated.again.length){
     updated={queue:updated.again,idx:0,again:[]}
@@ -83,7 +103,11 @@ function preview(){
   if(n!==N&&n<=k){msg.innerText='新周期需要超过已保留的 '+k+' 天。';return}
 
   const currentDay=today()
-  const schedule=n===N?st.schedule:layout(n,k,k<currentDay?minimumToday():0)
+  const newWordTask=id(currentDay,0)
+  const keepTodayPrefix=k<currentDay&&(minimumToday()>0||st.sessions?.[newWordTask])
+  const schedule=n===N?st.schedule:layout(
+    n,k,k<currentDay?minimumToday():0,keepTodayPrefix?batch(currentDay):[]
+  )
   const offsets=steps(n)
   const sizes=schedule.slice(k+1).map(words=>words.length).filter(Boolean)
   const peak=Math.max(0,...range(n-k).map(i=>offsets.reduce((total,offset)=>total+(schedule[k+i+1-offset]?.length||0),0)))
@@ -134,7 +158,7 @@ function audio(i){return button(icon('sound'),'speak('+i+')','soft','播放发�
 function star(i){st.stars[i]=!st.stars[i];save();if(box.open)card();else list()}
 function fav(i){return button(st.stars[i]?'★':icon('star'),'star('+i+')',st.stars[i]?'orange':'',st.stars[i]?'取消收藏':'收藏')}
 function library(){
-  main.innerHTML=`<section class="panel"><div class="row"><h2>雅思词库</h2><small>3,000 词</small></div><input id="word-search" type="search" aria-label="搜索词库" placeholder="搜索英文单词或中文释义" class="sp"><div class="flex wrap">${['全部','已学','收藏','错题'].map((s,i)=>button(s,'filter='+i+';page=0;library()',filter===i?'active':'')).join('')}</div><div id="list"></div></section>`
+  main.innerHTML=`<section class="panel"><div class="row"><h2>雅思词库</h2><small>3,000 词 · 词根分组</small></div><input id="word-search" type="search" aria-label="搜索词库" placeholder="搜索英文单词或中文释义" class="sp"><div class="flex wrap">${['全部','已学','收藏','错题'].map((s,i)=>button(s,'filter='+i+';page=0;library()',filter===i?'active':'')).join('')}</div><div id="list"></div></section>`
   const search=$('#word-search')
   search.value=term
   search.addEventListener('input',()=>{
@@ -148,7 +172,7 @@ function learned(i){let d=st.schedule.findIndex(a=>a.includes(i)),k=id(d,0);retu
 function list(){
   const query=term.trim().toLowerCase()
   const matchesFilter=[()=>true,learned,i=>st.stars[i],i=>st.errors[i]][filter]
-  const a=range(words.length).filter(i=>{
+  const a=wordOrder.filter(i=>{
     const [word,,definition]=words[i]
     return (word.toLowerCase().includes(query)||definition.toLowerCase().includes(query))&&matchesFilter(i)
   })

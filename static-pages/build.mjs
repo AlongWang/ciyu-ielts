@@ -16,7 +16,7 @@ if (url || key || useOverride || process.env.GITHUB_ACTIONS === 'true') {
 }
 
 await mkdir(output, { recursive: true });
-const files = ['app.js', 'sync.js', 'words.js', 'favicon.svg', 'coast.svg', 'LICENSE.txt'];
+const files = ['app.js', 'sync.js', 'words.js', 'word-families.js', 'favicon.svg', 'coast.svg', 'LICENSE.txt'];
 await Promise.all([
   ...files.map(file => copyFile(new URL('public/' + file, source), new URL(file, output))),
   copyFile(new URL('account.js', import.meta.url), new URL('account.js', output)),
