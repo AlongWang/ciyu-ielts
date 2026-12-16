@@ -4,13 +4,19 @@ const cloud=(()=>{
  const accountContent=panel.querySelector('#account-content'),accountClose=panel.querySelector('#account-close')
  const settings=document.querySelector('#progress-settings'),settingsButton=document.querySelector('#progress-toggle')
  const importButton=document.querySelector('#progress-import'),exportButton=document.querySelector('#progress-export')
+ const undoResetButton=document.querySelector('#progress-undo-reset')
  accountClose.onclick=()=>panel.close()
  settingsButton.onclick=()=>{
    exportButton.disabled=!json
+   undoResetButton.hidden=!read(key+'.reset-backup')
    settings.showModal()
  }
  importButton.onclick=importProgress
  exportButton.onclick=exportProgress
+ undoResetButton.onclick=()=>{
+   const backup=read(key+'.reset-backup')
+   if(backup)restore(backup)
+ }
  function read(k){
    try{return JSON.parse(localStorage.getItem(k)||'null')}catch{return null}
  }
@@ -78,8 +84,25 @@ const cloud=(()=>{
     ['以本机覆盖云端',()=>{if(!confirm('确定用本机进度替换此账号的云端记录？'))return;localStorage.setItem(key+'.backup',JSON.stringify(r.data));rev=r.rev;pending=null;dirty=true;cache();panel.close();if(!launch)start(JSON.parse(json));push()}]
    ])
  }
- function restore(d){if(!confirm(user?'使用所选记录替换当前账号的进度，并同步到其他设备？':'使用所选记录替换此浏览器的游客进度？'))return
-   localStorage.setItem(key+'.backup',json);write(d);location.reload()}
+ function replaceProgress(data,backupKey){
+   localStorage.setItem(key+backupKey,json)
+   write(data)
+   location.reload()
+ }
+ function restore(data){
+   if(!confirm(user?'使用所选记录替换当前账号的进度，并同步到其他设备？':'使用所选记录替换此浏览器的游客进度？'))return
+   replaceProgress(data,'.backup')
+ }
+ function reset(progress){
+   if(pending)return conflict()
+   if(JSON.stringify(progress)===json){
+     alert('学习进度已是初始状态。')
+     return
+   }
+   const scope=user?'重置会同步到其他设备。':'重置仅影响此浏览器的游客进度。'
+   if(!confirm('从今天重新开始学习？这会清除打卡、学习记录和错题，保留学习周期和收藏。'+scope+'重置前的进度会备份到此浏览器。'))return
+   replaceProgress(progress,'.reset-backup')
+ }
  function exportProgress(){
    const link=document.createElement('a')
    link.href=URL.createObjectURL(new Blob([json],{type:'application/json'}))
@@ -162,7 +185,7 @@ const cloud=(()=>{
    settingsButton.disabled=false;accountClose.hidden=false
    status(user?(dirty?'待同步':offline?'连接中断':'已同步'):(offline?'重新连接':'登录同步'))
    if(data){json=JSON.stringify(data);cache()}
-   let script=document.createElement('script');script.src='app.js?v=sync6';document.body.append(script)
+   let script=document.createElement('script');script.src='app.js?v=sync7';document.body.append(script)
    if(dirty)push()
  }
  async function boot(){
@@ -213,6 +236,6 @@ const cloud=(()=>{
  window.addEventListener('pagehide',push)
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
  setInterval(()=>{if(!document.hidden)refresh()},45000)
- return {write,boot}
+ return {write,reset,boot}
 })()
 cloud.boot()

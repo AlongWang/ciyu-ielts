@@ -24,6 +24,17 @@ function layout(n,keep=0,minFirst=0){
   return schedule
 }
 st.schedule ||= layout(N);save()
+const resetButton=$('#progress-reset')
+resetButton.onclick=()=>cloud.reset({
+  start:stamp(),
+  tasks:{},
+  stars:st.stars,
+  errors:{},
+  pos:{},
+  ...(st.length?{length:st.length}:{}),
+  schedule:layout(N),
+})
+resetButton.disabled=false
 function pace(){let sizes=st.schedule.slice(today()).map(a=>a.length).filter(Boolean);if(!sizes.length)return '集中巩固';let lo=Math.min(...sizes),hi=Math.max(...sizes);return '每天 '+lo+(lo===hi?'':'–'+hi)+' 个新词'}
 const keepDays=()=>Math.max(
   0,

@@ -7,9 +7,10 @@
 #tools{white-space:nowrap}
 #progress-toggle{width:38px;height:38px}
 .dialog-close{position:absolute;top:10px;right:10px;width:40px;height:40px}
-.dialog-close[hidden]{display:none}
+.dialog-close[hidden],#progress-undo-reset[hidden]{display:none}
 #account h2,#progress-settings h2{padding-right:28px}
 #progress-settings .flex{margin-top:18px}
+#progress-reset{color:#a62d24;background:#fff0ec}
 @media(max-width:420px){nav svg{display:none}}
 </style>
 <header><div class="row"><div class="brand flex"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#ef6528"/><path fill="white" d="M7 11Q14 10 19 15V31Q14 27 7 27ZM21 15Q26 10 33 11V27Q26 27 21 31Z"/><circle fill="#fff" cx="20" cy="9" r="3"/></svg>词屿</div><nav aria-label="学习导航"></nav><div class="flex" id="tools"><button id="sync" disabled>连接中</button><div class="flex" id="stats"></div><button id="progress-toggle" type="button" aria-label="设置" aria-haspopup="dialog" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3h4l.7 2.5 2 .9 2.3-1.1 2 3.4-1.9 1.8v2.9l1.9 1.8-2 3.4-2.3-1.1-2 .9L14 21h-4l-.7-2.5-2-.9L5 18.7l-2-3.4 1.9-1.8v-2.9L3 8.8l2-3.4 2.3 1.1 2-.9L10 3Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div></header>
@@ -27,9 +28,13 @@
     <button id="progress-import" class="soft action" type="button">导入学习进度</button>
     <button id="progress-export" class="soft action" type="button">导出学习进度</button>
   </div>
+  <div class="flex wrap">
+    <button id="progress-reset" class="action" type="button" disabled>重置学习进度</button>
+    <button id="progress-undo-reset" class="soft action" type="button" hidden>恢复重置前进度</button>
+  </div>
 </dialog>
 <dialog id="study"></dialog>
 <aside id="note" popover="manual"></aside>
 <script src="words.js"></script>
-<script src="sync.js?v=6"></script>
+<script src="sync.js?v=7"></script>
 </html>
