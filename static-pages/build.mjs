@@ -2,10 +2,14 @@ import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 
 const source = new URL('../', import.meta.url);
 const output = new URL('out/', source);
-const url = (process.env.SUPABASE_URL ?? '').trim();
-const key = (process.env.SUPABASE_PUBLISHABLE_KEY ?? '').trim();
+const siteConfig = JSON.parse(await readFile(new URL('site-config.json', import.meta.url), 'utf8'));
+const overrideUrl = process.env.SUPABASE_URL?.trim();
+const overrideKey = process.env.SUPABASE_PUBLISHABLE_KEY?.trim();
+const useOverride = overrideUrl || overrideKey;
+const url = useOverride ? overrideUrl ?? '' : siteConfig.url;
+const key = useOverride ? overrideKey ?? '' : siteConfig.key;
 
-if (url || key || process.env.GITHUB_ACTIONS === 'true') {
+if (url || key || useOverride || process.env.GITHUB_ACTIONS === 'true') {
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) {
     throw new Error('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the project URL and publishable key.');
   }
