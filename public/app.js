@@ -54,9 +54,26 @@ speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(words[i][0]);u.lang=
 function audio(i){return button(icon('sound'),'speak('+i+')','soft','播放发音')}
 function star(i){st.stars[i]=!st.stars[i];save();if(box.open)card();else list()}
 function fav(i){return button(st.stars[i]?'★':icon('star'),'star('+i+')',st.stars[i]?'orange':'',st.stars[i]?'取消收藏':'收藏')}
-function library(){main.innerHTML=`<section class="panel"><div class="row"><h2>雅思词库</h2><small>3,000 词</small></div><input type="search" placeholder="搜索英文单词或中文释义" class="sp" oninput="term=this.value;page=0;list()"><div class="flex wrap">${['全部','已学','收藏','错题'].map((s,i)=>button(s,'filter='+i+';page=0;library()',filter===i?'active':'')).join('')}</div><div id="list"></div></section>`;$('input').value=term;list()}
+function library(){
+  main.innerHTML=`<section class="panel"><div class="row"><h2>雅思词库</h2><small>3,000 词</small></div><input id="word-search" type="search" aria-label="搜索词库" placeholder="搜索英文单词或中文释义" class="sp"><div class="flex wrap">${['全部','已学','收藏','错题'].map((s,i)=>button(s,'filter='+i+';page=0;library()',filter===i?'active':'')).join('')}</div><div id="list"></div></section>`
+  const search=$('#word-search')
+  search.value=term
+  search.addEventListener('input',()=>{
+    term=search.value
+    page=0
+    list()
+  })
+  list()
+}
 function learned(i){let d=st.schedule.findIndex(a=>a.includes(i)),k=id(d,0);return st.tasks[k]||(st.sessions?.[k]?.queue.slice(0,st.sessions[k].idx).includes(i)&&!st.sessions[k].again.includes(i))||(!st.sessions?.[k]?.queue.includes(i)&&st.sessions?.[k])}
-function list(){let a=range(words.length).filter(i=>[true,learned(i),st.stars[i],st.errors[i]][filter]&&(words[i][0]+words[i][2]).includes(term.trim().toLowerCase()));page=Math.min(page,Math.max(0,Math.ceil(a.length/20)-1))
+function list(){
+  const query=term.trim().toLowerCase()
+  const matchesFilter=[()=>true,learned,i=>st.stars[i],i=>st.errors[i]][filter]
+  const a=range(words.length).filter(i=>{
+    const [word,,definition]=words[i]
+    return (word.toLowerCase().includes(query)||definition.toLowerCase().includes(query))&&matchesFilter(i)
+  })
+  page=Math.min(page,Math.max(0,Math.ceil(a.length/20)-1))
 $('#list').innerHTML=`<p class="muted">共 ${a.length} 词</p>${a.slice(page*20,page*20+20).map(i=>`<div class="word flex"><strong>${words[i][0]}</strong>${audio(i)}<small class="grow">/${words[i][1]}/</small>${fav(i)}<span class="grow">${words[i][2]}</span></div>`).join('')}<div class="row sp">${page?button('上一页','page--;list();scrollTo(0,0)','soft'):''}${a.length?page+1+' / '+Math.ceil(a.length/20):'暂无匹配单词'}${a.length>(page+1)*20?button('下一页','page++;list();scrollTo(0,0)','soft'):''}</div>`}
 let queue,t,idx,again,mode,score,answered,opts,pool
 function study(type){t=type;queue=t?review(day):batch(day);idx=st.pos[id(day,t)]||0;again=[];let cached=st.sessions?.[id(day,t)];if(cached){queue=cached.queue;idx=cached.idx;again=cached.again}card()}
