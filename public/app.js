@@ -1,11 +1,10 @@
-const $=s=>document.querySelector(s),main=$('main'),box=$('dialog'),paths={
+const $=s=>document.querySelector(s),main=$('main'),box=$('dialog:not(#account)'),paths={
 home:'M3 10 12 3 21 10V21H15V14H9V21H3Z',book:'M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20',quiz:'M8 5H5V22H19V5H16M8 3H16V7H8ZM8 14L11 17L16 11',cal:'M3 5H21V21H3ZM7 3V7M17 3V7M3 10H21M8 15L11 18L16 13',fire:'M10 2Q17 6 15 11L19 8C26 22 9 26 5 18Q2 14 7 8L8 12Q12 9 10 2Z',info:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12M12 11V17M12 7V7.5',rev:'M3 4V10H9M3 10A9 9 0 1 1 4 17M12 7V13L16 15',sound:'M3 9H7L12 5V19L7 15H3ZM16 8Q20 12 16 16M19 5Q26 12 19 19',left:'M15 6L9 12L15 18',right:'M9 6L15 12L9 18',close:'M6 6L18 18M18 6L6 18',star:'M12 2L15 9L22 10L17 15L18 22L12 18L6 22L7 15L2 10L9 9Z'}
 const icon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[k]}"/></svg>`
 const button=(t,f,c='',label='')=>`<button class="${c}" onclick="${f}" ${label?'aria-label="'+label+'"':''}>${t}</button>`
 const key='island90.v1',stamp=()=>{let n=new Date;return Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())/86400000}
-let st=JSON.parse(localStorage.getItem(key))||{start:stamp(),tasks:{},stars:{},errors:{},pos:{}}
-function save(){localStorage.setItem(key,JSON.stringify(st))}
-save()
+let st=cloud.initial||{start:stamp(),tasks:{},stars:{},errors:{},pos:{}}
+function save(){cloud.write(st)}
 let N=st.length||90,steps=n=>[1,2,4,7,15].filter(k=>k<=Math.floor(n/2)),offsets=steps(N);const range=n=>Array.from({length:n},(_,i)=>i),batch=d=>st.schedule[d]||[],review=d=>offsets.flatMap(k=>batch(d-k)),date=d=>new Date((st.start+d-1)*86400000),today=()=>Math.min(N,Math.max(1,stamp()-st.start+1)),fmt=d=>date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',timeZone:'UTC'}),types=d=>[...(batch(d).length?[0]:[]),...(review(d).length?[1]:[]),2],id=(d,t)=>d+'-'+t,done=d=>types(d).every(t=>st.tasks[id(d,t)]),count=d=>types(d).filter(t=>st.tasks[id(d,t)]).length,all=range(N).map(i=>i+1),titles=['新词学习','间隔复习','单词自测']
 function layout(n,keep=0){
 let a=[[],...(st.schedule||[]).slice(1,keep+1)],used=a.flat().length,free=n-keep,tail=steps(free).at(-1)||0,days=free-tail
@@ -30,7 +29,7 @@ function go(t,d=today()){box.close();tab=t;day=d;month=date(d);render();scrollTo
 function render(){
 $('nav').innerHTML=['今日学习','学习计划','单词词库','单词自测'].map((n,i)=>button(icon(['home','cal','book','quiz'][i])+n,'go('+i+')',i===tab?'active':'')).join('')
 let streak=0;for(let d=done(today())?today():today()-1;d>0&&done(d);d--)streak++
-$('#tools').innerHTML=button(icon('fire')+'连续 '+streak+' 天','go(1)','orange')+button(icon('info'),'info()','','计划说明')
+$('#stats').innerHTML=button(icon('fire')+'连续 '+streak+' 天','go(1)','orange')+button(icon('info'),'info()','','计划说明')
 if(tab===2)return library()
 if(tab===3)return quizSetup()
 if(tab===1)return plan()
@@ -38,7 +37,7 @@ let learned=all.reduce((a,d)=>a+(st.tasks[id(d,0)]?batch(d).length:st.pos[id(d,0
 main.innerHTML=`<section class="hero"><div class="flex"><span class="tag">第 ${day} / ${N} 天</span><button onclick="settings()" style="color:#944414;text-decoration:underline">调整周期</button></div><h1>雅思词汇 ${N} 天计划</h1><div class="muted">${pace()} · 艾宾浩斯间隔复习</div><div style="width:min(355px,77%);margin-top:27px"><div class="row"><span>已学 <b>${learned.toLocaleString()}</b> / 3,000 词</span><b>${pct}%</b></div><div class="bar"><div style="width:${pct}%"></div></div></div></section>
 <div class="grid"><section class="panel"><div class="row"><div class="flex"><h2>${day===today()?'今日任务':'第 '+day+' 天'}</h2><small>${fmt(day)} 周${'日一二三四五六'[date(day).getUTCDay()]}</small></div>${day===today()?`<small>已完成 <b>${count(day)} / ${types(day).length}</b></small>`:button('回到今天','go(0)','soft')}</div>
 ${[0,1,2].map(t=>{let n=[batch(day).length,review(day).length,10][t],k=id(day,t),ok=st.tasks[k],p=st.pos[k]||0;return `<div class="flex task">${n?`<input type="checkbox" aria-label="${titles[t]}打卡" onchange="check(${t},this.checked)" ${ok?'checked':''}>`:'<span style="width:21px"></span>'}<div class="tile ${['','green','purple'][t]}">${icon(['book','rev','quiz'][t])}</div><div class="grow"><h3>${titles[t]}</h3><small>${n?(t===2?'10 题 · 双向练习':(ok?n:p)+' / '+n+' 词'):(t===1?'明天开始首次复习':'已进入巩固阶段')}</small></div>${n?button(ok?'再练一次':p?'继续学习':['开始学习','开始复习','开始自测'][t],t===2?'go(3,day)':'study('+t+')','action '+(ok?'':t===0?'btn':'soft')):'<small>暂无任务</small>'}</div>`}).join('')}
-${done(day)?'<div class="sp orange">✓ 本日任务全部完成，已打卡</div>':''}</section><section class="panel" id="calendar"></section></div><footer>学习记录保存在当前浏览器 · ${button('计划说明','info()')}</footer>`
+${done(day)?'<div class="sp orange">✓ 本日任务全部完成，已打卡</div>':''}</section><section class="panel" id="calendar"></section></div><footer>${cloud.user?"登录同一账号即可跨设备同步":"游客记录仅保存在此浏览器"} · ${button('计划说明','info()')}</footer>`
 calendar()}
 function check(t,v){let k=id(day,t);st.tasks[k]=v;delete st.pos[k];delete st.sessions?.[k];save();render()}
 function shift(n){month=new Date(Date.UTC(month.getUTCFullYear(),month.getUTCMonth()+n,1));calendar()}
@@ -47,7 +46,7 @@ let y=month.getUTCFullYear(),m=month.getUTCMonth(),first=Date.UTC(y,m,1)/8640000
 $('#calendar').innerHTML=`<div class="row"><h2>打卡日历</h2><div class="flex">${first>1?button(icon('left'),'shift(-1)','','上个月'):''}<strong style="font-size:14px">${y}年${m+1}月</strong>${last<N?button(icon('right'),'shift(1)','','下个月'):''}</div></div><div class="days">${[...'一二三四五六日'].map(s=>'<small>'+s+'</small>').join('')}${'<i></i>'.repeat((date(first).getUTCDay()+6)%7)}${range(last-first+1).map(i=>{let d=i+first;return `<button ${d<1||d>N?'disabled':''} class="${d===day?'selected ':''}${d===today()?'today ':''}${done(d)?'done':''}" onclick="go(0,${d})">${i+1}</button>`}).join('')}</div><div class="row thin"><small>累计打卡 <b>${all.filter(done).length}</b> 天</small>${button('查看计划','go(1)','orange')}</div>`}
 function plan(){main.innerHTML=`<section class="panel"><div class="row"><h2>${N} 天学习计划</h2>${button("调整周期","settings()","soft")}</div><p>${pace()}，每天自测 10 题。${offsets.length?"初学后第 "+offsets.join("、")+" 天安排复习。":""}</p><p class="muted">点击日期查看任务。补学或提前学习时，后续复习仍按计划日期安排。</p>${all.map(d=>`<div class="word row">${button('第 '+d+' 天 · '+fmt(d),'go(0,'+d+')',d===today()?'soft':'')}<small>新词 ${batch(d).length} · 复习 ${review(d).length} · 自测 10</small>${button(done(d)?'✓ 已打卡':count(d)+' / '+types(d).length+' 项','go(0,'+d+')','orange')}</div>`).join('')}</section>`}
 function modal(title,body){box.innerHTML=`<div class="row"><h2>${title}</h2>${button(icon('close'),'box.close()','','关闭')}</div>${body}`;if(!box.open)box.showModal();box.scrollTop=0}
-function info(){modal('计划说明',`<p>从 ${fmt(1)} 到 ${fmt(N)}，每组词按艾宾浩斯遗忘曲线的思路先密后疏复习。${offsets.length?"第 1 天的词会在第 "+offsets.map(x=>x+1).join("、")+" 天重现。":""}</p><p>完成练习会自动勾选，也可手动勾选或取消。当天所有有效任务完成即打卡。学习记录保存在当前浏览器，清除网站数据会删除进度。</p><p>发音使用设备的英语语音。词库选自 <a href="https://github.com/RealKai42/qwerty-learner/blob/master/public/dicts/IELTS_3_T.json" target="_blank">Qwerty Learner · IELTS_3_T</a>，经筛选、去重和格式调整，收录 3,000 词。<a href="LICENSE.txt" target="_blank">GPL v3</a></p>`)}
+function info(){modal('计划说明',`<p>从 ${fmt(1)} 到 ${fmt(N)}，每组词按艾宾浩斯遗忘曲线的思路先密后疏复习。${offsets.length?"第 1 天的词会在第 "+offsets.map(x=>x+1).join("、")+" 天重现。":""}</p><p>完成练习会自动勾选，也可手动勾选或取消。当天所有有效任务完成即打卡。登录 ChatGPT 后，计划、学习进度、打卡、收藏和错题会自动同步。游客记录仅保存在此浏览器。</p><p>发音使用设备的英语语音。词库选自 <a href="https://github.com/RealKai42/qwerty-learner/blob/master/public/dicts/IELTS_3_T.json" target="_blank">Qwerty Learner · IELTS_3_T</a>，经筛选、去重和格式调整，收录 3,000 词。<a href="LICENSE.txt" target="_blank">GPL v3</a></p>`)}
 function speak(i){
 function fail(){let n=$('#note');n.textContent='无法发音，请检查设备是否已安装英语语音';n.showPopover();setTimeout(()=>n.hidePopover(),4000)}
 if(!window.speechSynthesis)return fail()
