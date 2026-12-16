@@ -166,7 +166,7 @@ const cloud=(()=>{
    try{
      if(pages){
        current=await pages.session()
-       if(pages.recovery()&&current){
+       if(current&&await pages.recovery()){
          pages.form(panel,'recovery')
          panel.showModal()
          return

@@ -1,13 +1,12 @@
 window.pagesAccount = (() => {
   const config = window.pagesConfig;
   const home = new URL('./', location.href).href;
-  let recovery = false;
   const callback = new URLSearchParams(location.hash.slice(1));
   const callbackError = callback.has('error') || new URLSearchParams(location.search).has('error');
 
   const client = config.url && config.key && window.supabase
     ? window.supabase.createClient(config.url, config.key, {
-        auth: { storageKey: 'ciyu-auth:' + new URL(home).pathname },
+        auth: { flowType: 'implicit', storageKey: 'ciyu-auth:' + new URL(home).pathname },
         global: {
           fetch: (input, init) => fetch(input, {
             ...init,
@@ -18,9 +17,11 @@ window.pagesAccount = (() => {
         },
       })
     : null;
-  client?.auth.onAuthStateChange(event => {
-    if (event === 'PASSWORD_RECOVERY') recovery = true;
-  });
+  async function recovery() {
+    if (!client || callback.get('type') !== 'recovery' || !callback.has('access_token')) return false;
+    const { error } = await client.auth.initialize();
+    return !error;
+  }
 
   async function session() {
     if (!client) return null;
@@ -151,7 +152,7 @@ window.pagesAccount = (() => {
 
   return {
     home, session, read, write, form, callbackError,
-    recovery: () => recovery,
+    recovery,
     signOut: async () => {
       const { error } = await client.auth.signOut({ scope: 'local' });
       if (error) throw error;
