@@ -6,24 +6,92 @@ const key='island90.v1',stamp=()=>{let n=new Date;return Date.UTC(n.getFullYear(
 let st=cloud.initial||{start:stamp(),tasks:{},stars:{},errors:{},pos:{}}
 function save(){cloud.write(st)}
 let N=st.length||90,steps=n=>[1,2,4,7,15].filter(k=>k<=Math.floor(n/2)),offsets=steps(N);const range=n=>Array.from({length:n},(_,i)=>i),batch=d=>st.schedule[d]||[],review=d=>offsets.flatMap(k=>batch(d-k)),date=d=>new Date((st.start+d-1)*86400000),today=()=>Math.min(N,Math.max(1,stamp()-st.start+1)),fmt=d=>date(d).toLocaleDateString('zh-CN',{month:'long',day:'numeric',timeZone:'UTC'}),types=d=>[...(batch(d).length?[0]:[]),...(review(d).length?[1]:[]),2],id=(d,t)=>d+'-'+t,done=d=>types(d).every(t=>st.tasks[id(d,t)]),count=d=>types(d).filter(t=>st.tasks[id(d,t)]).length,all=range(N).map(i=>i+1),titles=['新词学习','间隔复习','单词自测']
-function layout(n,keep=0){
-let a=[[],...(st.schedule||[]).slice(1,keep+1)],used=a.flat().length,free=n-keep,tail=steps(free).at(-1)||0,days=free-tail
-for(let i=0;i<days;i++){let lo=used+Math.floor(i*(3000-used)/days),hi=used+Math.floor((i+1)*(3000-used)/days);a.push(range(hi-lo).map(j=>lo+j))}
-while(a.length<=n)a.push([])
-return a}
+function layout(n,keep=0,minFirst=0){
+  const schedule=[[],...(st.schedule||[]).slice(1,keep+1)]
+  let used=schedule.flat().length
+  const free=n-keep
+  let days=free-(steps(free).at(-1)||0)
+  if(days>1&&minFirst>Math.floor((3000-used)/days)){
+    schedule.push(range(minFirst).map(i=>used+i))
+    used+=minFirst
+    days--
+  }
+  for(let i=0;i<days;i++){
+    const lo=used+Math.floor(i*(3000-used)/days),hi=used+Math.floor((i+1)*(3000-used)/days)
+    schedule.push(range(hi-lo).map(j=>lo+j))
+  }
+  while(schedule.length<=n)schedule.push([])
+  return schedule
+}
 st.schedule ||= layout(N);save()
 function pace(){let sizes=st.schedule.slice(today()).map(a=>a.length).filter(Boolean);if(!sizes.length)return '集中巩固';let lo=Math.min(...sizes),hi=Math.max(...sizes);return '每天 '+lo+(lo===hi?'':'–'+hi)+' 个新词'}
-const keepDays=()=>Math.max(0,Math.min(N,stamp()-st.start),...all.filter(d=>types(d).some(t=>st.tasks[id(d,t)]||st.pos[id(d,t)]||st.sessions?.[id(d,t)])))
+const keepDays=()=>Math.max(
+  0,
+  Math.min(N,stamp()-st.start),
+  ...all.filter(d=>d>today()&&types(d).some(t=>st.tasks[id(d,t)]||st.pos[id(d,t)]||st.sessions?.[id(d,t)]))
+)
+function minimumToday(){
+  const d=today(),k=id(d,0),old=batch(d),session=st.sessions?.[k]
+  if(st.tasks[k])return old.length
+  if(!session)return st.pos[k]||0
+  const firstPass=session.queue.length===old.length&&session.queue.every((word,i)=>word===old[i])
+  return firstPass?session.idx:old.length
+}
+function resizeToday(next){
+  const d=today(),k=id(d,0),old=batch(d),session=st.sessions?.[k]
+  if(next.length===old.length)return
+  const learned=st.tasks[k]?old.length:st.pos[k]||0
+  if(!learned&&!session){
+    delete st.tasks[k]
+    return
+  }
+  let updated=session
+    ? {queue:[...session.queue.filter(word=>word<=next.at(-1)),...next.slice(old.length)],idx:session.idx,again:session.again}
+    : {queue:next,idx:learned,again:[]}
+  if(updated.idx===updated.queue.length&&updated.again.length){
+    updated={queue:updated.again,idx:0,again:[]}
+  }
+  if(updated.idx===updated.queue.length){
+    st.tasks[k]=true
+    delete st.pos[k]
+    delete st.sessions?.[k]
+    return
+  }
+  delete st.tasks[k]
+  st.pos[k]=learned
+  st.sessions||={}
+  st.sessions[k]=updated
+}
 function settings(){
 modal('设置学习周期',`<p>从 ${fmt(1)} 起，计划用多少天学完 3,000 词？</p><div class="flex">${[30,60,90,120].map(n=>button(n+' 天','preset('+n+')','soft grow')).join('')}</div><label class="flex sp">总天数 <input type="number" id="length" min="1" max="365" step="1" value="${N}" oninput="preview()"> 天</label><div id="estimate"></div><button id="apply" class="btn action" onclick="applyPlan()">保存计划</button>`);preview()}
 function preset(n){$('#length').value=n;preview()}
-function preview(){let n=Number($('#length').value),k=keepDays(),msg=$('#estimate');$('#apply').disabled=true
-if(!Number.isInteger(n)||n<1||n>365){msg.innerText='请输入 1 至 365 的整数。';return}
-if(n!==N&&(n<=k||all.some(d=>d>k&&types(d).some(t=>st.tasks[id(d,t)]||st.pos[id(d,t)]||st.sessions?.[id(d,t)])))){msg.innerText=n<=k?'新周期需要超过已保留的 '+k+' 天。':'已有提前学习的记录，请在对应日期后调整，避免丢失进度。';return}
-let a=n===N?st.schedule:layout(n,k),o=steps(n),sizes=a.slice(k+1).map(x=>x.length).filter(Boolean),peak=Math.max(0,...range(n-k).map(i=>o.reduce((v,b)=>v+(a[k+i+1-b]?.length||0),0))),lo=Math.min(...sizes),hi=Math.max(...sizes)
-msg.innerHTML=`<p>预计完成日 <b>${date(n).toLocaleDateString('zh-CN',{timeZone:'UTC'})}</b></p><p>${sizes.length?sizes.length+' 天学新词，每天 '+lo+(lo===hi?'':'–'+hi)+' 词':'集中巩固'}。单日最多复习 ${peak} 词。</p><p class="muted">${o.length?'初学后第 '+o.join('、')+' 天复习，超出周期的轮次省略。':'一天内完成，无跨日复习。'}${k?'保留前 '+k+' 天的任务和记录，漏学内容可在日历补学。':''}收藏与错题保留。</p>`
-$('#apply').disabled=false}
-function applyPlan(){preview();if($('#apply').disabled)return;let n=Number($('#length').value);if(n!==N){st.schedule=layout(n,keepDays());st.length=n;save();location.reload()}else box.close()}
+function preview(){
+  const n=Number($('#length').value),k=keepDays(),msg=$('#estimate'),apply=$('#apply')
+  apply.disabled=true
+  if(!Number.isInteger(n)||n<1||n>365){msg.innerText='请输入 1 至 365 的整数。';return}
+  if(n!==N&&n<=k){msg.innerText='新周期需要超过已保留的 '+k+' 天。';return}
+
+  const currentDay=today()
+  const schedule=n===N?st.schedule:layout(n,k,k<currentDay?minimumToday():0)
+  const offsets=steps(n)
+  const sizes=schedule.slice(k+1).map(words=>words.length).filter(Boolean)
+  const peak=Math.max(0,...range(n-k).map(i=>offsets.reduce((total,offset)=>total+(schedule[k+i+1-offset]?.length||0),0)))
+  const lo=Math.min(...sizes),hi=Math.max(...sizes)
+  const plannedToday=Math.min(n,Math.max(1,stamp()-st.start+1))
+  msg.innerHTML=`<p>预计完成日 <b>${date(n).toLocaleDateString('zh-CN',{timeZone:'UTC'})}</b> · 今日安排 <b>${schedule[plannedToday].length}</b> 个新词</p><p>${sizes.length?sizes.length+' 天学新词，每天 '+lo+(lo===hi?'':'–'+hi)+' 词':'集中巩固'}。单日最多复习 ${peak} 词。</p><p class="muted">${offsets.length?'初学后第 '+offsets.join('、')+' 天复习，超出周期的轮次省略。':'一天内完成，无跨日复习。'}${k?'保留前 '+k+' 天的学习记录，漏学内容可在日历补学。':''}收藏与错题保留。</p>`
+  apply.disabled=false
+  return {n,schedule}
+}
+function applyPlan(){
+  const plan=preview()
+  if(!plan)return
+  if(plan.n===N){box.close();return}
+  resizeToday(plan.schedule[today()])
+  st.schedule=plan.schedule
+  st.length=plan.n
+  save()
+  location.reload()
+}
 document.title="词屿 · 雅思词汇 "+N+" 天计划";let day=today(),month=date(day),tab=0,filter=0,term='',page=0
 function go(t,d=today()){box.close();tab=t;day=d;month=date(d);render();scrollTo(0,0)}
 function render(){

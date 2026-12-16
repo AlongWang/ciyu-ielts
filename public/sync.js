@@ -162,7 +162,7 @@ const cloud=(()=>{
    settingsButton.disabled=false;accountClose.hidden=false
    status(user?(dirty?'待同步':offline?'连接中断':'已同步'):(offline?'重新连接':'登录同步'))
    if(data){json=JSON.stringify(data);cache()}
-   let script=document.createElement('script');script.src='app.js?v=sync5';document.body.append(script)
+   let script=document.createElement('script');script.src='app.js?v=sync6';document.body.append(script)
    if(dirty)push()
  }
  async function boot(){
