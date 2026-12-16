@@ -1,0 +1,28 @@
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+
+const source = new URL('../', import.meta.url);
+const output = new URL('out/', source);
+const url = (process.env.SUPABASE_URL ?? '').trim();
+const key = (process.env.SUPABASE_PUBLISHABLE_KEY ?? '').trim();
+
+if (url || key || process.env.GITHUB_ACTIONS === 'true') {
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/.test(url) || !/^sb_publishable_[a-zA-Z0-9_-]+$/.test(key)) {
+    throw new Error('Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to the project URL and publishable key.');
+  }
+}
+
+await mkdir(output, { recursive: true });
+const files = ['app.js', 'sync.js', 'words.js', 'favicon.svg', 'coast.svg', 'LICENSE.txt'];
+await Promise.all([
+  ...files.map(file => copyFile(new URL('public/' + file, source), new URL(file, output))),
+  copyFile(new URL('account.js', import.meta.url), new URL('account.js', output)),
+  copyFile(new URL('node_modules/@supabase/supabase-js/dist/umd/supabase.js', source), new URL('supabase.js', output)),
+  copyFile(new URL('node_modules/@supabase/supabase-js/LICENSE', source), new URL('supabase-LICENSE.txt', output)),
+  writeFile(new URL('pages-config.js', output), 'window.pagesConfig = ' + JSON.stringify({ url, key }) + ';\n'),
+  writeFile(new URL('.nojekyll', output), ''),
+]);
+
+const html = await readFile(new URL('app/home.html', source), 'utf8');
+await writeFile(new URL('index.html', output), html
+  .replace(' data-login="SIGN_IN_URL" data-logout="SIGN_OUT_URL"', '')
+  .replace('<script src="sync.js?v=3">', '<script src="pages-config.js"></script><script src="supabase.js"></script><script src="account.js"></script><script src="sync.js?v=3">'));
